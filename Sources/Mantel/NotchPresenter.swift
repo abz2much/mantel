@@ -38,6 +38,8 @@ final class NotchPresenter<Expanded: View, Leading: View, Trailing: View>: Obser
     @Published private(set) var glowStrength: CGFloat = 0
     /// Colour of that glow; the controller keeps it in step with the open tab and the album.
     @Published var glowColor: Color = MantelStyle.glow
+    /// Glow, rim, or both; the controller keeps it in step with Settings.
+    @Published var edge: EdgeStyle = .glow
     /// System Settings → Accessibility → Display → Reduce motion: fade instead of growing, no flash.
     @Published var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     /// The whole shape's opacity; only below 1 while fading with Reduce Motion on.

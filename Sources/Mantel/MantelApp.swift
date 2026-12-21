@@ -13,8 +13,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let loginItem = LoginItemService()
     let monitors = MonitorSettings()
     let keepAwake = KeepAwakeService()
+    let appearance = AppearanceSettings()
     private(set) lazy var controller = NotchController(calendar: calendar, reminders: reminders, music: music, battery: battery,
-                                                       clipboard: clipboard, timer: timer, monitors: monitors, keepAwake: keepAwake)
+                                                       clipboard: clipboard, timer: timer, monitors: monitors, keepAwake: keepAwake,
+                                                       appearance: appearance)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller.start()
@@ -45,7 +47,7 @@ struct MantelApp: App {
         Settings {
             SettingsView(calendar: delegate.calendar, reminders: delegate.reminders, music: delegate.music, battery: delegate.battery,
                          clipboard: delegate.clipboard, updates: delegate.updates, loginItem: delegate.loginItem,
-                         monitors: delegate.monitors)
+                         monitors: delegate.monitors, appearance: delegate.appearance)
         }
     }
 }

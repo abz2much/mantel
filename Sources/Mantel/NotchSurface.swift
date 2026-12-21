@@ -53,7 +53,17 @@ struct NotchSurface<Expanded: View, Leading: View, Trailing: View>: View {
         .frame(minWidth: metrics.notchSize.width + radii.top * 2, minHeight: minHeight, alignment: .top)
         .background(Color.black)
         .clipShape(NotchShape(topRadius: radii.top, bottomRadius: radii.bottom))
-        .shadow(color: presenter.glowColor.opacity(presenter.glowStrength), radius: 30 - 13 * presenter.glowStrength)
+        .overlay {
+            // The rim, in the glow's colour, while the panel or an alert is open. Its top edge would run along
+            // the top of the screen, so it's masked off there.
+            if presenter.edge.showsRim {
+                NotchShape(topRadius: radii.top, bottomRadius: radii.bottom)
+                    .stroke(presenter.glowColor.opacity(presenter.presentation == .expanded ? 0.9 : 0), lineWidth: 1.5)
+                    .mask(alignment: .top) { Rectangle().padding(.top, 1) }
+            }
+        }
+        .shadow(color: presenter.glowColor.opacity(presenter.glowStrength * presenter.edge.glowScale),
+                radius: 30 - 13 * presenter.glowStrength)
         .shadow(color: .black.opacity(shadow.opacity), radius: shadow.radius)
         .offset(x: presenter.presentation == .compact && metrics.hasNotch
                 ? NotchGeometry.compactOffset(leading: presenter.sideWidths.leading, trailing: presenter.sideWidths.trailing)

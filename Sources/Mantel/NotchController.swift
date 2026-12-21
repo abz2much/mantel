@@ -48,6 +48,7 @@ final class NotchController {
     private let timerService: TimerService
     private let monitors: MonitorSettings
     private let keepAwake: KeepAwakeService
+    private let appearance: AppearanceSettings
     private let state = NotchState()
 
     private var stages: [Int: NotchStage] = [:]
@@ -57,6 +58,7 @@ final class NotchController {
     private var glowCancellable: AnyCancellable?
     private var monitorsCancellable: AnyCancellable?
     private var keepAwakeCancellable: AnyCancellable?
+    private var edgeCancellable: AnyCancellable?
     private var screenObserver: NSObjectProtocol?
     private var pointer: PointerWatcher?
     private var timer: Timer?
@@ -71,7 +73,8 @@ final class NotchController {
     private var spaceObservers: [NSObjectProtocol] = []
 
     init(calendar: CalendarService, reminders: RemindersService, music: MusicService, battery: BatteryService, clipboard: ClipboardService, timer: TimerService,
-         monitors: MonitorSettings, keepAwake: KeepAwakeService) {
+         monitors: MonitorSettings, keepAwake: KeepAwakeService,
+         appearance: AppearanceSettings) {
         self.calendar = calendar
         self.reminders = reminders
         self.music = music
@@ -80,6 +83,7 @@ final class NotchController {
         self.timerService = timer
         self.monitors = monitors
         self.keepAwake = keepAwake
+        self.appearance = appearance
         timer.onChange = { [weak self] in
             guard let self else { return }
             evaluate()
@@ -115,6 +119,13 @@ final class NotchController {
         glowCancellable = Publishers.CombineLatest3(state.$content, state.$tab, music.objectWillChange.prepend(()))
             .receive(on: RunLoop.main)
             .sink { [weak self] _, _, _ in
+                MainActor.assumeIsolated { self?.updateGlow() }
+            }
+
+        // The Edge setting: glow, rim, or both.
+        edgeCancellable = appearance.$edge
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.updateGlow() }
             }
 
@@ -244,8 +255,9 @@ final class NotchController {
 
     private func updateGlow() {
         let colour = NotchDecision.glowColor(content: state.content, tab: state.tab, accent: music.accent)
-        for stage in stages.values where stage.presenter.glowColor != colour {
-            stage.presenter.glowColor = colour
+        for stage in stages.values {
+            if stage.presenter.glowColor != colour { stage.presenter.glowColor = colour }
+            if stage.presenter.edge != appearance.edge { stage.presenter.edge = appearance.edge }
         }
     }
 
