@@ -198,6 +198,7 @@ final class NotchPresenter<Expanded: View, Leading: View, Trailing: View>: Obser
         let frame = NotchGeometry.windowFrame(screenFrame: screen.frame)
         let panel = NotchPanel(frame: frame)
         panel.ignoresMouseEvents = true   // until the pointer is over the shape
+        panel.sharingType = .none   // left out of screen shares and recordings
         let host = NotchHostingView(rootView: NotchSurface(presenter: self))
         host.hitRect = { [weak self] in
             MainActor.assumeIsolated {

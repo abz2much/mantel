@@ -145,3 +145,13 @@ func closingWithoutWaitingIgnoresPointer() async {
     p.tearDown()
     await closing.value
 }
+
+/// Screen shares and recordings leave the notch out (proven on macOS 27.3 with ScreenCaptureKit and screencapture).
+@MainActor
+@Test(.enabled(if: !NSScreen.screens.isEmpty))
+func notchIsLeftOutOfScreenShares() async {
+    let p = makePresenter()
+    await p.expand(on: NSScreen.screens[0])
+    #expect(p.window?.sharingType == NSWindow.SharingType.none)
+    p.tearDown()
+}
