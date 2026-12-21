@@ -62,6 +62,7 @@ final class NotchController {
     private var typingResign: NSObjectProtocol?
     private var keyMonitor: Any?
     private var resignObserver: NSObjectProtocol?
+    private var spaceObservers: [NSObjectProtocol] = []
 
     init(calendar: CalendarService, reminders: RemindersService, music: MusicService, battery: BatteryService, clipboard: ClipboardService, timer: TimerService,
          monitors: MonitorSettings) {
@@ -93,6 +94,13 @@ final class NotchController {
             MainActor.assumeIsolated {
                 self?.rebuildStages()
                 self?.evaluate()
+            }
+        }
+
+        // Going in or out of full screen changes the Space; switching apps can bring one forward.
+        spaceObservers = [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification].map {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: $0, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.evaluate() }
             }
         }
 
@@ -454,6 +462,7 @@ final class NotchController {
         let infos = Self.screenInfos()
         let alertID = NotchDecision.alertScreen(screens: infos, active: ActiveScreen.current(), monitorsEnabled: monitors.enabled)
         let anyNotch = infos.contains(where: \.hasNotch)
+        let spaces = FullScreen.spaces()
         for info in infos {
             guard let stage = stages[info.id] else { continue }
             var inputs = NotchInputs(
@@ -467,7 +476,8 @@ final class NotchController {
                 timerRunning: timerService.countdown.isActive,
                 monitorsEnabled: monitors.enabled,
                 tabEnabled: monitors.tabEnabled,
-                anyNotchScreen: anyNotch
+                anyNotchScreen: anyNotch,
+                fullScreen: FullScreen.isFullScreen(display: FullScreen.uuid(ofDisplay: info.id), spaces: spaces)
             )
             stage.hoverExpanded = NotchDecision.keepsHoverExpanded(inputs)
             inputs.hoverExpanded = stage.hoverExpanded

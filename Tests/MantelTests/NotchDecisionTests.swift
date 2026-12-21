@@ -95,3 +95,25 @@ import Testing
     #expect(!NotchDecision.keepsHoverExpanded(NotchInputs(hasReminder: true, hoverExpanded: true, isAlertScreen: false)))
     #expect(!NotchDecision.keepsHoverExpanded(NotchInputs(hoverExpanded: true, isAlertScreen: false, timerDoneShowing: true)))
 }
+
+@Test func fullScreenHidesEverythingButMeeting() {
+    let busy = NotchInputs(musicShowsCard: true, screenHasNotch: true, hoverExpanded: true, timerRunning: true, fullScreen: true)
+    #expect(NotchDecision.mode(for: busy) == .hidden)
+    #expect(NotchDecision.mode(for: NotchInputs(screenHasNotch: true, timerDoneShowing: true, fullScreen: true)) == .hidden)
+    #expect(NotchDecision.mode(for: NotchInputs(screenHasNotch: true, batteryFlashing: true, fullScreen: true)) == .hidden)
+    #expect(NotchDecision.mode(for: NotchInputs(musicShowsCard: true, screenHasNotch: false, fullScreen: true)) == .hidden)
+}
+
+@Test func fullScreenStillShowsMeeting() {
+    #expect(NotchDecision.mode(for: NotchInputs(hasReminder: true, screenHasNotch: true, fullScreen: true)) == .meeting)
+    #expect(NotchDecision.mode(for: NotchInputs(hasReminder: true, screenHasNotch: false, fullScreen: true)) == .meeting)
+    #expect(NotchDecision.mode(for: NotchInputs(hasReminder: true, screenHasNotch: true, isAlertScreen: false, fullScreen: true)) == .hidden)
+}
+
+@Test func fullScreenClosesHover() {
+    #expect(!NotchDecision.keepsHoverExpanded(NotchInputs(screenHasNotch: true, hoverExpanded: true, fullScreen: true)))
+}
+
+@Test func fullScreenOnlyHidesThatScreen() {
+    #expect(NotchDecision.mode(for: NotchInputs(musicShowsCard: true, screenHasNotch: true, fullScreen: false)) == .musicCompact)
+}

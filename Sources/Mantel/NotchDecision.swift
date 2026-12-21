@@ -17,6 +17,8 @@ struct NotchInputs: Equatable {
     var monitorsEnabled = true
     var tabEnabled = true
     var anyNotchScreen = false
+    /// The app in front fills this screen in its own full-screen Space.
+    var fullScreen = false
 }
 
 /// A screen, reduced to what the decision needs.
@@ -34,6 +36,8 @@ enum NotchDecision {
             // Monitors switched off: only a meeting, and only when there's no notch to show it on.
             return i.hasReminder && !i.anyNotchScreen && i.isAlertScreen ? .meeting : .hidden
         }
+        // Full screen: stay out of the way, except for a meeting about to start.
+        if i.fullScreen { return i.hasReminder && i.isAlertScreen ? .meeting : .hidden }
         if i.isAlertScreen {
             if i.batteryFlashing { return .battery }
             if i.hasReminder { return .meeting }
@@ -53,6 +57,7 @@ enum NotchDecision {
         // On every screen: the shared panel view can only show one thing, and the alert needs it.
         if i.hasReminder || i.timerDoneShowing { return false }
         if !i.screenHasNotch && !i.monitorsEnabled { return false }
+        if i.fullScreen { return false }
         return i.hoverExpanded
     }
 
