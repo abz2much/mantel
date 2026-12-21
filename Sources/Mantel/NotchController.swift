@@ -23,6 +23,10 @@ final class NotchState: ObservableObject {
     @Published var typing = false
     /// The highlighted clipboard row while the panel was opened with ⌃⌥V; nil otherwise.
     @Published var clipboardSelection: Int?
+    /// The Clipboard tab's search. A new search starts back at the top row.
+    @Published var clipboardQuery = "" {
+        didSet { if clipboardSelection != nil, clipboardQuery != oldValue { clipboardSelection = 0 } }
+    }
 }
 
 /// Runs one notch per screen. Decides what each shows (alerts on the active app's screen only; otherwise
@@ -265,6 +269,8 @@ final class NotchController {
         if expanded {
             state.tab = HoverTab.opening(last: state.lastTab, hasTrack: music.track != nil)
             for stage in stages.values where stage.screenID != id { stage.hoverExpanded = false }
+        } else {
+            state.clipboardQuery = ""   // each opening starts with the whole list
         }
         evaluate()
     }
@@ -314,6 +320,7 @@ final class NotchController {
               let stage = stages[id] else { return }
         for other in stages.values where other !== stage { other.hoverExpanded = false }
         state.tab = .clipboard
+        state.clipboardQuery = ""
         state.clipboardSelection = 0
         stage.pin()
         pinOwner = .clipboard
@@ -340,9 +347,9 @@ final class NotchController {
         guard pinOwner == .clipboard,
               event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
               let key = ClipboardKeys.Key(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers) else { return false }
-        let items = clipboard.enabled ? clipboard.items : []
+        let items = clipboard.enabled ? ClipboardHistory.filter(clipboard.items, query: state.clipboardQuery) : []
         switch ClipboardKeys.handle(key, selection: state.clipboardSelection ?? 0, count: items.count,
-                                    onClipboardTab: state.tab == .clipboard) {
+                                    onClipboardTab: state.tab == .clipboard, searching: !state.clipboardQuery.isEmpty) {
         case .select(let row): state.clipboardSelection = row
         case .copy(let row):
             clipboard.copy(items[row])
@@ -370,6 +377,7 @@ final class NotchController {
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
         resignObserver = nil
         state.clipboardSelection = nil
+        state.clipboardQuery = ""
         guard pinOwner == .clipboard, let stage = pinnedStage else { return }
         pinOwner = nil
         stage.unpin()

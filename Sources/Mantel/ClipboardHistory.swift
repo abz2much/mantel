@@ -23,7 +23,7 @@ struct ClipboardItem: Equatable, Identifiable {
 
 /// Recent text copies, newest first. Kept in memory only.
 struct ClipboardHistory {
-    static let limit = 10
+    static let limit = 50
     /// Bigger copies (a log, a data dump) aren't kept: they'd hold memory and slow the list.
     static let maxCharacters = 1_000_000
     /// Types that mean "don't read this": apps marking a copy private or temporary (nspasteboard.org),
@@ -55,4 +55,11 @@ struct ClipboardHistory {
     }
 
     mutating func clear() { items = [] }
+
+    /// The search on the Clipboard tab: ignores case and accents, keeps newest first. Blank shows everything.
+    static func filter(_ items: [ClipboardItem], query: String) -> [ClipboardItem] {
+        let query = query.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return items }
+        return items.filter { $0.text.localizedStandardContains(query) }
+    }
 }

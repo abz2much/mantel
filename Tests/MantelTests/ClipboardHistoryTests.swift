@@ -22,12 +22,12 @@ private let text = ["public.utf8-plain-text"]
     #expect(history.items.first?.copiedAt == at(20))
 }
 
-@Test func keepsOnlyTheLastTen() {
+@Test func keepsOnlyTheLastFifty() {
     var history = ClipboardHistory()
-    for i in 1...12 { history.record("item \(i)", types: text, at: at(Double(i))) }
-    #expect(history.items.count == 10)
-    #expect(history.items.first?.text == "item 12")
-    #expect(history.items.last?.text == "item 3")
+    for i in 1...60 { history.record("item \(i)", types: text, at: at(Double(i))) }
+    #expect(history.items.count == 50)
+    #expect(history.items.first?.text == "item 60")
+    #expect(history.items.last?.text == "item 11")
 }
 
 @Test func passwordManagerCopiesAreSkipped() {
@@ -103,4 +103,22 @@ private let text = ["public.utf8-plain-text"]
     history.record("a", types: text, at: at(5))
     #expect(history.items.count == 1)
     #expect(history.items[0].id != firstID)   // a fresh row, so the list animates it to the top
+}
+
+private func items(_ texts: [String]) -> [ClipboardItem] {
+    texts.enumerated().map { ClipboardItem(text: $1, copiedAt: at(Double(-$0))) }
+}
+
+@Test func filterMatchesIgnoringCaseAndAccents() {
+    let all = items(["Café menu", "invoice 2026", "Hello"])
+    #expect(ClipboardHistory.filter(all, query: "cafe").map(\.text) == ["Café menu"])
+    #expect(ClipboardHistory.filter(all, query: "HELLO").map(\.text) == ["Hello"])
+    #expect(ClipboardHistory.filter(all, query: "").map(\.text) == ["Café menu", "invoice 2026", "Hello"])
+    #expect(ClipboardHistory.filter(all, query: "  ").map(\.text) == ["Café menu", "invoice 2026", "Hello"])
+    #expect(ClipboardHistory.filter(all, query: "zzz").isEmpty)
+}
+
+@Test func filterKeepsNewestFirst() {
+    let all = items(["notes b", "other", "notes a"])
+    #expect(ClipboardHistory.filter(all, query: "notes").map(\.text) == ["notes b", "notes a"])
 }
