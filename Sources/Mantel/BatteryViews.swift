@@ -8,6 +8,7 @@ struct BatteryCompactSide: View {
     let alert: BatteryAlert
     let shownAt: Date
     let side: Side
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let width: CGFloat = 56
     /// Seconds after `shownAt`: when the glow crosses each side, and when the labels fade in.
@@ -19,9 +20,15 @@ struct BatteryCompactSide: View {
         TimelineView(.animation) { context in
             let t = context.date.timeIntervalSince(shownAt)
             ZStack {
-                glow(t: t)
-                label
-                    .opacity(Self.progress(t, in: Self.labelFade))
+                if reduceMotion {
+                    // No sweep: a still glow, with the level showing from the start.
+                    Capsule().fill(colour.opacity(0.35)).frame(width: 34, height: 18).blur(radius: 8)
+                    label
+                } else {
+                    glow(t: t)
+                    label
+                        .opacity(Self.progress(t, in: Self.labelFade))
+                }
             }
             // Not clipped: the notch's own outline trims the glow, and the camera hides its inner edge.
             .frame(width: Self.width)

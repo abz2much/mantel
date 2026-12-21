@@ -42,7 +42,7 @@ struct NotchSurface<Expanded: View, Leading: View, Trailing: View>: View {
             if presenter.presentation == .expanded {
                 expandedBody
                     .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .offset(y: 6))
+                        insertion: .opacity.combined(with: .offset(y: presenter.reduceMotion ? 0 : 6))
                             .animation(.easeOut(duration: NotchMotion.openDuration * 0.84)
                                 .delay(NotchMotion.openDuration * 0.56)),
                         removal: .opacity.animation(.linear(duration: NotchMotion.closeDuration * 0.5))
@@ -59,6 +59,7 @@ struct NotchSurface<Expanded: View, Leading: View, Trailing: View>: View {
                 ? NotchGeometry.compactOffset(leading: presenter.sideWidths.leading, trailing: presenter.sideWidths.trailing)
                 : 0)
         .foregroundStyle(.white)
+        .opacity(presenter.surfaceOpacity)
     }
 
     private var compactRow: some View {

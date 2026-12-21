@@ -38,6 +38,10 @@ final class NotchPresenter<Expanded: View, Leading: View, Trailing: View>: Obser
     @Published private(set) var glowStrength: CGFloat = 0
     /// Colour of that glow; the controller keeps it in step with the open tab and the album.
     @Published var glowColor: Color = MantelStyle.glow
+    /// System Settings → Accessibility → Display → Reduce motion: fade instead of growing, no flash.
+    @Published var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    /// The whole shape's opacity; only below 1 while fading with Reduce Motion on.
+    @Published private(set) var surfaceOpacity: Double = 1
 
     // Measured by the view; used for the click area and centring.
     var expandedSize: CGSize = .zero
@@ -51,6 +55,7 @@ final class NotchPresenter<Expanded: View, Leading: View, Trailing: View>: Obser
     private var screenNumber: NSNumber?
     private var generation = 0
     private var screenObserver: NSObjectProtocol?
+    private var motionObserver: NSObjectProtocol?
 
     init(expanded: @escaping () -> Expanded, leading: @escaping () -> Leading,
          trailing: @escaping () -> Trailing) {
@@ -62,10 +67,16 @@ final class NotchPresenter<Expanded: View, Leading: View, Trailing: View>: Obser
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.screensChanged() }
         }
+        motionObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+        }
     }
 
     deinit {
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
+        if let motionObserver { NSWorkspace.shared.notificationCenter.removeObserver(motionObserver) }
     }
 
     // MARK: The surface the controller uses
@@ -103,9 +114,17 @@ final class NotchPresenter<Expanded: View, Leading: View, Trailing: View>: Obser
 
         guard target != .hidden else {
             guard window != nil else { presentation = .hidden; return }
-            withAnimation(NotchMotion.close) {
-                presentation = .hidden
-                glowStrength = 0
+            if reduceMotion {
+                // Fade out where it is; the window closes once the fade is done.
+                withAnimation(.easeInOut(duration: NotchMotion.fadeDuration)) {
+                    surfaceOpacity = 0
+                    glowStrength = 0
+                }
+            } else {
+                withAnimation(NotchMotion.close) {
+                    presentation = .hidden
+                    glowStrength = 0
+                }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + NotchMotion.closeDuration) { [weak self] in
                 MainActor.assumeIsolated {
@@ -125,7 +144,15 @@ final class NotchPresenter<Expanded: View, Leading: View, Trailing: View>: Obser
         let settledGlow: CGFloat = target == .expanded ? 0.35 : 0
         let open = { [weak self] in
             guard let self, self.generation == gen else { return }
-            let flash = NotchMotion.flashes(from: self.presentation, to: target)
+            let flash = NotchMotion.flashes(from: self.presentation, to: target, reduceMotion: self.reduceMotion)
+            if self.reduceMotion {
+                // Straight to the new size, then fade in.
+                self.presentation = target
+                self.glowStrength = settledGlow
+                withAnimation(.easeInOut(duration: NotchMotion.fadeDuration)) { self.surfaceOpacity = 1 }
+                return
+            }
+            self.surfaceOpacity = 1
             withAnimation(NotchMotion.open) {
                 self.presentation = target
                 if !flash { self.glowStrength = settledGlow }
@@ -195,6 +222,7 @@ final class NotchPresenter<Expanded: View, Leading: View, Trailing: View>: Obser
         screenNumber = screen.screenNumber
         presentation = .hidden
         glowStrength = 0
+        surfaceOpacity = reduceMotion ? 0 : 1
         let frame = NotchGeometry.windowFrame(screenFrame: screen.frame)
         let panel = NotchPanel(frame: frame)
         panel.ignoresMouseEvents = true   // until the pointer is over the shape
