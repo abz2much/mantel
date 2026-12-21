@@ -3,6 +3,8 @@ import Foundation
 struct BatteryReading: Equatable {
     let percent: Int
     let onPower: Bool
+    /// macOS's estimate: minutes to full while charging, minutes left on battery. Nil while it's still working it out.
+    var minutes: Int? = nil
 }
 
 extension BatteryReading {
@@ -12,13 +14,31 @@ extension BatteryReading {
               let current = battery["Current Capacity"] as? Int,
               let max = battery["Max Capacity"] as? Int, max > 0
         else { return nil }
-        self.init(percent: Int((Double(current) / Double(max) * 100).rounded()), onPower: providingType == "AC Power")
+        let onPower = providingType == "AC Power"
+        // -1 while macOS works it out; some Macs report 65535. Anything over 100 hours isn't a real estimate.
+        let estimate = battery[onPower ? "Time to Full Charge" : "Time to Empty"] as? Int
+        self.init(percent: Int((Double(current) / Double(max) * 100).rounded()), onPower: onPower,
+                  minutes: estimate.flatMap { (1..<6000).contains($0) ? $0 : nil })
     }
 }
 
 enum BatteryAlert: Equatable {
-    case charging(percent: Int)
-    case low(percent: Int)
+    case charging(percent: Int, minutes: Int? = nil)
+    case low(percent: Int, minutes: Int? = nil)
+
+    /// "35m to full", "1h 10m left"; nil when macOS has no estimate yet.
+    var timeText: String? {
+        switch self {
+        case .charging(_, let minutes?): "\(Self.duration(minutes)) to full"
+        case .low(_, let minutes?): "\(Self.duration(minutes)) left"
+        default: nil
+        }
+    }
+
+    private static func duration(_ minutes: Int) -> String {
+        let h = minutes / 60, m = minutes % 60
+        return h == 0 ? "\(m)m" : m == 0 ? "\(h)h" : "\(h)h \(m)m"
+    }
 
     /// Whether the menu bar switch for this kind of alert is on.
     func isAllowed(charging: Bool, low: Bool) -> Bool {
@@ -49,7 +69,7 @@ struct BatteryAlertPolicy {
             warnedLevels = []
             // No alert on the first reading: the app launching while plugged in isn't a plug-in.
             guard wasOnPower == false, !cableJustLoose else { return nil }
-            return .charging(percent: reading.percent)
+            return .charging(percent: reading.percent, minutes: reading.minutes)
         }
 
         if wasOnPower == true { lastUnplugged = now; return nil }
@@ -58,6 +78,6 @@ struct BatteryAlertPolicy {
         let crossed = Self.lowLevels.filter { reading.percent <= $0 && !warnedLevels.contains($0) }
         guard !crossed.isEmpty else { return nil }
         warnedLevels.formUnion(crossed)
-        return .low(percent: reading.percent)
+        return .low(percent: reading.percent, minutes: reading.minutes)
     }
 }

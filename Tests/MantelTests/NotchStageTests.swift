@@ -8,6 +8,7 @@ private final class FakePresenter: NotchPresenting {
     var isHovering = false
     var window: NSPanel? { nil }
     var glowColor: Color = .orange
+    var edge: EdgeStyle = .glow
     var calls: [String] = []
     func expand(on screen: NSScreen) async { calls.append("expand"); try? await Task.sleep(for: .milliseconds(50)) }
     func compact(on screen: NSScreen) async { calls.append("compact"); try? await Task.sleep(for: .milliseconds(50)) }

@@ -95,7 +95,7 @@ struct Screenshots {
         let state = NotchState()
         state.tab = .music
         let view = HoverPanelView(state: state, music: playingMusic(), calendar: CalendarService(), reminders: RemindersService(),
-                                  clipboard: ClipboardService(), timer: TimerService(), onJoin: { _ in })
+                                  clipboard: ClipboardService(), timer: TimerService(), keepAwake: KeepAwakeService(hold: { nil }), onJoin: { _ in })
         try save(notchShape(view), as: "music-tab.png")
     }
 
@@ -105,7 +105,7 @@ struct Screenshots {
         let timer = TimerService()
         func panel() -> some View {
             HoverPanelView(state: state, music: MusicService(), calendar: CalendarService(), reminders: RemindersService(),
-                           clipboard: ClipboardService(), timer: timer, onJoin: { _ in })
+                           clipboard: ClipboardService(), timer: timer, keepAwake: KeepAwakeService(hold: { nil }), onJoin: { _ in })
         }
         try save(notchShape(panel()), as: "timer-start.png")
         timer.start(minutes: 25)
@@ -145,6 +145,7 @@ struct Screenshots {
                     .foregroundStyle(title == selected ? AnyShapeStyle(MantelStyle.amber) : AnyShapeStyle(.secondary))
             }
             Spacer()
+            if selected == "Today" { KeepAwakeMenu(keepAwake: KeepAwakeService(hold: { nil })) }
         }
     }
 
@@ -168,10 +169,23 @@ struct Screenshots {
     }
 
     private func save(_ view: some View, as name: String) throws {
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = 2
-        let image = try #require(renderer.cgImage)
-        let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        // A real hosting view in an off-screen window, not ImageRenderer, so text fields and menus are drawn too.
+        // Drawn as if the window were active, so tinted buttons keep their colour.
+        let host = NSHostingView(rootView: view.environment(\.controlActiveState, .key))
+        host.frame = CGRect(origin: .zero, size: host.fittingSize)
+        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false,
+                              screen: NSScreen.screens.first)
+        window.isReleasedWhenClosed = false
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(1))   // let appear animations settle
+        host.display()
+        let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: rep)
+        window.close()
+        let png = try #require(rep.representation(using: .png, properties: [:]))
         try png.write(to: dir.appendingPathComponent(name))
     }
 }

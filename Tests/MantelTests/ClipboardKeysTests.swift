@@ -50,3 +50,15 @@ private func press(_ key: ClipboardKeys.Key, selection: Int = 0, count: Int = 5)
     #expect(ClipboardKeys.handle(.down, selection: 0, count: 5, onClipboardTab: false) == .pass)
     #expect(ClipboardKeys.handle(.escape, selection: 0, count: 5, onClipboardTab: false) == .close)
 }
+
+/// Once something is typed in the search, digits are part of it (say "2026"), not "copy item 2".
+@Test func digitsTypeWhileSearching() {
+    #expect(ClipboardKeys.handle(.digit(2), selection: 0, count: 5, searching: true) == .pass)
+    #expect(ClipboardKeys.handle(.digit(2), selection: 0, count: 5, searching: false) == .copy(1))
+}
+
+@Test func arrowsAndReturnWorkWhileSearching() {
+    #expect(ClipboardKeys.handle(.down, selection: 0, count: 5, searching: true) == .select(1))
+    #expect(ClipboardKeys.handle(.enter, selection: 0, count: 5, searching: true) == .copy(0))
+    #expect(ClipboardKeys.handle(.escape, selection: 0, count: 5, searching: true) == .close)
+}

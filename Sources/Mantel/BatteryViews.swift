@@ -8,6 +8,7 @@ struct BatteryCompactSide: View {
     let alert: BatteryAlert
     let shownAt: Date
     let side: Side
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let width: CGFloat = 56
     /// Seconds after `shownAt`: when the glow crosses each side, and when the labels fade in.
@@ -19,12 +20,19 @@ struct BatteryCompactSide: View {
         TimelineView(.animation) { context in
             let t = context.date.timeIntervalSince(shownAt)
             ZStack {
-                glow(t: t)
-                label
-                    .opacity(Self.progress(t, in: Self.labelFade))
+                if reduceMotion {
+                    // No sweep: a still glow, with the level showing from the start.
+                    Capsule().fill(colour.opacity(0.35)).frame(width: 34, height: 18).blur(radius: 8)
+                    label
+                } else {
+                    glow(t: t)
+                    label
+                        .opacity(Self.progress(t, in: Self.labelFade))
+                }
             }
             // Not clipped: the notch's own outline trims the glow, and the camera hides its inner edge.
-            .frame(width: Self.width)
+            // At least `width`; wider when the level has a time estimate beside it.
+            .frame(minWidth: Self.width)
             .frame(maxHeight: .infinity)
         }
     }
@@ -38,7 +46,7 @@ struct BatteryCompactSide: View {
 
     private var percent: Int {
         switch alert {
-        case .charging(let p), .low(let p): p
+        case .charging(let p, _), .low(let p, _): p
         }
     }
 
@@ -49,9 +57,16 @@ struct BatteryCompactSide: View {
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(colour)
         case .trailing:
-            Text("\(percent)%")
-                .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                .foregroundStyle(colour)
+            HStack(spacing: 4) {
+                Text("\(percent)%")
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                if let time = alert.timeText {
+                    Text(time).font(.system(size: 11, weight: .medium).monospacedDigit())
+                }
+            }
+            .foregroundStyle(colour)
+            .fixedSize()
+            .padding(.horizontal, alert.timeText == nil ? 0 : 6)
         }
     }
 
@@ -92,21 +107,28 @@ struct CompactLeading: View {
     }
 }
 
-/// Right of the notch: the battery level while a flash is showing, else a running timer's time left, else music.
+/// Right of the notch: the battery level while a flash is showing, else a running timer's time left, else music;
+/// then the Keep Awake cup while it's on.
 struct CompactTrailing: View {
     @ObservedObject var state: NotchState
     @ObservedObject var music: MusicService
     @ObservedObject var timer: TimerService
     @ObservedObject var flags: StageFlags
+    let keepAwake: KeepAwakeService
 
     var body: some View {
         if flags.showsBattery, let alert = state.battery {
             // Until the clock starts, the sweep waits (dark) rather than playing unseen.
             BatteryCompactSide(alert: alert, shownAt: state.batteryShownAt ?? .distantFuture, side: .trailing)
-        } else if timer.countdown.isActive {
-            TimerCompactSide(timer: timer, side: .trailing)
         } else {
-            MusicCompactTrailing(music: music)
+            HStack(spacing: 6) {
+                if timer.countdown.isActive {
+                    TimerCompactSide(timer: timer, side: .trailing)
+                } else {
+                    MusicCompactTrailing(music: music)
+                }
+                KeepAwakeCup(keepAwake: keepAwake)
+            }
         }
     }
 }

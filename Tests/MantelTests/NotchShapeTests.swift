@@ -3,11 +3,11 @@ import Testing
 @testable import Mantel
 
 @Test func flashOnlyWhenOpeningFromNothing() {
-    #expect(NotchMotion.flashes(from: .hidden, to: .expanded))
-    #expect(NotchMotion.flashes(from: .hidden, to: .compact))
-    #expect(!NotchMotion.flashes(from: .compact, to: .expanded))
-    #expect(!NotchMotion.flashes(from: .expanded, to: .compact))
-    #expect(!NotchMotion.flashes(from: .expanded, to: .hidden))
+    #expect(NotchMotion.flashes(from: .hidden, to: .expanded, reduceMotion: false))
+    #expect(NotchMotion.flashes(from: .hidden, to: .compact, reduceMotion: false))
+    #expect(!NotchMotion.flashes(from: .compact, to: .expanded, reduceMotion: false))
+    #expect(!NotchMotion.flashes(from: .expanded, to: .compact, reduceMotion: false))
+    #expect(!NotchMotion.flashes(from: .expanded, to: .hidden, reduceMotion: false))
 }
 
 @Test func radiiMatchSpec() {

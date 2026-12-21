@@ -23,6 +23,10 @@ final class NotchState: ObservableObject {
     @Published var typing = false
     /// The highlighted clipboard row while the panel was opened with ⌃⌥V; nil otherwise.
     @Published var clipboardSelection: Int?
+    /// The Clipboard tab's search. A new search starts back at the top row.
+    @Published var clipboardQuery = "" {
+        didSet { if clipboardSelection != nil, clipboardQuery != oldValue { clipboardSelection = 0 } }
+    }
 }
 
 /// Runs one notch per screen. Decides what each shows (alerts on the active app's screen only; otherwise
@@ -43,6 +47,8 @@ final class NotchController {
     private let clipboard: ClipboardService
     private let timerService: TimerService
     private let monitors: MonitorSettings
+    private let keepAwake: KeepAwakeService
+    private let appearance: AppearanceSettings
     private let state = NotchState()
 
     private var stages: [Int: NotchStage] = [:]
@@ -51,6 +57,8 @@ final class NotchController {
 
     private var glowCancellable: AnyCancellable?
     private var monitorsCancellable: AnyCancellable?
+    private var keepAwakeCancellable: AnyCancellable?
+    private var edgeCancellable: AnyCancellable?
     private var screenObserver: NSObjectProtocol?
     private var pointer: PointerWatcher?
     private var timer: Timer?
@@ -62,9 +70,11 @@ final class NotchController {
     private var typingResign: NSObjectProtocol?
     private var keyMonitor: Any?
     private var resignObserver: NSObjectProtocol?
+    private var spaceObservers: [NSObjectProtocol] = []
 
     init(calendar: CalendarService, reminders: RemindersService, music: MusicService, battery: BatteryService, clipboard: ClipboardService, timer: TimerService,
-         monitors: MonitorSettings) {
+         monitors: MonitorSettings, keepAwake: KeepAwakeService,
+         appearance: AppearanceSettings) {
         self.calendar = calendar
         self.reminders = reminders
         self.music = music
@@ -72,6 +82,8 @@ final class NotchController {
         self.clipboard = clipboard
         self.timerService = timer
         self.monitors = monitors
+        self.keepAwake = keepAwake
+        self.appearance = appearance
         timer.onChange = { [weak self] in
             guard let self else { return }
             evaluate()
@@ -96,11 +108,33 @@ final class NotchController {
             }
         }
 
+        // Going in or out of full screen changes the Space; switching apps can bring one forward.
+        spaceObservers = [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification].map {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: $0, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.evaluate() }
+            }
+        }
+
         // Keeps the glow around each shape in step with the open tab and the album, which the views don't watch.
         glowCancellable = Publishers.CombineLatest3(state.$content, state.$tab, music.objectWillChange.prepend(()))
             .receive(on: RunLoop.main)
             .sink { [weak self] _, _, _ in
                 MainActor.assumeIsolated { self?.updateGlow() }
+            }
+
+        // The Edge setting: glow, rim, or both.
+        edgeCancellable = appearance.$edge
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.updateGlow() }
+            }
+
+        // Keep Awake brings a monitor's tab out, to show the cup.
+        keepAwakeCancellable = keepAwake.$isOn
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.evaluate() }
             }
 
         monitorsCancellable = monitors.objectWillChange
@@ -182,12 +216,12 @@ final class NotchController {
             presenter = NotchScreenPresenter(
                 expanded: { [unowned self] in rootView() },
                 leading: { [unowned self] in CompactLeading(state: state, music: music, timer: timerService, flags: flags) },
-                trailing: { [unowned self] in CompactTrailing(state: state, music: music, timer: timerService, flags: flags) }
+                trailing: { [unowned self] in CompactTrailing(state: state, music: music, timer: timerService, flags: flags, keepAwake: keepAwake) }
             )
         } else {
             presenter = MonitorPresenter(
                 expanded: { [unowned self] in rootView() },
-                leading: { [unowned self] in MonitorTabView(state: state, music: music, timer: timerService, flags: flags) },
+                leading: { [unowned self] in MonitorTabView(state: state, music: music, timer: timerService, flags: flags, keepAwake: keepAwake) },
                 trailing: { EmptyView() }
             )
         }
@@ -206,6 +240,7 @@ final class NotchController {
             reminders: reminders,
             clipboard: clipboard,
             timer: timerService,
+            keepAwake: keepAwake,
             onJoin: { [weak self] url in
                 NSWorkspace.shared.open(url)
                 self?.dismissCurrent()
@@ -220,8 +255,9 @@ final class NotchController {
 
     private func updateGlow() {
         let colour = NotchDecision.glowColor(content: state.content, tab: state.tab, accent: music.accent)
-        for stage in stages.values where stage.presenter.glowColor != colour {
-            stage.presenter.glowColor = colour
+        for stage in stages.values {
+            if stage.presenter.glowColor != colour { stage.presenter.glowColor = colour }
+            if stage.presenter.edge != appearance.edge { stage.presenter.edge = appearance.edge }
         }
     }
 
@@ -245,6 +281,8 @@ final class NotchController {
         if expanded {
             state.tab = HoverTab.opening(last: state.lastTab, hasTrack: music.track != nil)
             for stage in stages.values where stage.screenID != id { stage.hoverExpanded = false }
+        } else {
+            state.clipboardQuery = ""   // each opening starts with the whole list
         }
         evaluate()
     }
@@ -294,6 +332,7 @@ final class NotchController {
               let stage = stages[id] else { return }
         for other in stages.values where other !== stage { other.hoverExpanded = false }
         state.tab = .clipboard
+        state.clipboardQuery = ""
         state.clipboardSelection = 0
         stage.pin()
         pinOwner = .clipboard
@@ -320,9 +359,9 @@ final class NotchController {
         guard pinOwner == .clipboard,
               event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
               let key = ClipboardKeys.Key(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers) else { return false }
-        let items = clipboard.enabled ? clipboard.items : []
+        let items = clipboard.enabled ? ClipboardHistory.filter(clipboard.items, query: state.clipboardQuery) : []
         switch ClipboardKeys.handle(key, selection: state.clipboardSelection ?? 0, count: items.count,
-                                    onClipboardTab: state.tab == .clipboard) {
+                                    onClipboardTab: state.tab == .clipboard, searching: !state.clipboardQuery.isEmpty) {
         case .select(let row): state.clipboardSelection = row
         case .copy(let row):
             clipboard.copy(items[row])
@@ -350,6 +389,7 @@ final class NotchController {
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
         resignObserver = nil
         state.clipboardSelection = nil
+        state.clipboardQuery = ""
         guard pinOwner == .clipboard, let stage = pinnedStage else { return }
         pinOwner = nil
         stage.unpin()
@@ -454,6 +494,20 @@ final class NotchController {
         let infos = Self.screenInfos()
         let alertID = NotchDecision.alertScreen(screens: infos, active: ActiveScreen.current(), monitorsEnabled: monitors.enabled)
         let anyNotch = infos.contains(where: \.hasNotch)
+        let spaces = FullScreen.spaces()
+        let fullScreen = Set(infos.map(\.id).filter {
+            FullScreen.isFullScreen(display: FullScreen.uuid(ofDisplay: $0), spaces: spaces)
+        })
+        if NotchDecision.dropsAlerts(alertScreen: alertID, fullScreen: fullScreen) {
+            if state.battery != nil {
+                batteryTimer?.invalidate()
+                batteryTimer = nil
+                state.battery = nil
+                state.batteryShownAt = nil
+            }
+            // Its chime has already played. Dismissing calls back into evaluate(), which does the rest.
+            if timerService.doneShowing { timerService.dismissDone(); return }
+        }
         for info in infos {
             guard let stage = stages[info.id] else { continue }
             var inputs = NotchInputs(
@@ -467,7 +521,10 @@ final class NotchController {
                 timerRunning: timerService.countdown.isActive,
                 monitorsEnabled: monitors.enabled,
                 tabEnabled: monitors.tabEnabled,
-                anyNotchScreen: anyNotch
+                anyNotchScreen: anyNotch,
+                fullScreen: fullScreen.contains(info.id),
+                keepAwake: keepAwake.isOn,
+                keyboardOpened: stage.pinned
             )
             stage.hoverExpanded = NotchDecision.keepsHoverExpanded(inputs)
             inputs.hoverExpanded = stage.hoverExpanded

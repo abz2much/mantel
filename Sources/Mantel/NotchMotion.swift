@@ -12,9 +12,13 @@ enum NotchMotion {
     static let open = Animation.timingCurve(0.2, 0, 0, 1, duration: openDuration)
     static let close = Animation.timingCurve(0.4, 0, 1, 1, duration: closeDuration)
 
+    /// With Reduce Motion on, the shape fades in and out over this instead of growing.
+    static let fadeDuration: TimeInterval = 0.15
+
     /// Only opening from nothing flashes, so moving between the side pieces and the panel doesn't flicker.
-    static func flashes(from: NotchPresentation, to: NotchPresentation) -> Bool {
-        from == .hidden && to != .hidden
+    /// Never with Reduce Motion on.
+    static func flashes(from: NotchPresentation, to: NotchPresentation, reduceMotion: Bool) -> Bool {
+        !reduceMotion && from == .hidden && to != .hidden
     }
 
     static func radii(for presentation: NotchPresentation) -> (top: CGFloat, bottom: CGFloat) {

@@ -7,6 +7,7 @@ protocol NotchPresenting: AnyObject {
     var isHovering: Bool { get }
     var window: NSPanel? { get }
     var glowColor: Color { get set }
+    var edge: EdgeStyle { get set }
     func expand(on screen: NSScreen) async
     func compact(on screen: NSScreen) async
     func hide(waitingForPointer: Bool) async

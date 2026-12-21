@@ -145,3 +145,34 @@ func closingWithoutWaitingIgnoresPointer() async {
     p.tearDown()
     await closing.value
 }
+
+/// Screen shares and recordings leave the notch out (proven on macOS 27.3 with ScreenCaptureKit and screencapture).
+@MainActor
+@Test(.enabled(if: !NSScreen.screens.isEmpty))
+func notchIsLeftOutOfScreenShares() async {
+    let p = makePresenter()
+    await p.expand(on: NSScreen.screens[0])
+    #expect(p.window?.sharingType == NSWindow.SharingType.none)
+    p.tearDown()
+}
+
+@Test func noFlashWithReduceMotion() {
+    #expect(!NotchMotion.flashes(from: .hidden, to: .expanded, reduceMotion: true))
+    #expect(NotchMotion.flashes(from: .hidden, to: .expanded, reduceMotion: false))
+}
+
+/// Reduce Motion: no amber flash and no growing; the shape fades in at its full size.
+@MainActor
+@Test(.enabled(if: !NSScreen.screens.isEmpty))
+func reduceMotionOpensAtFullSizeAndFades() async throws {
+    let p = makePresenter()
+    p.reduceMotion = true
+    p.request(.expanded, on: NSScreen.screens[0])
+    try await Task.sleep(for: .milliseconds(10))   // after the first open's run loop turn, inside the 33 ms flash
+    #expect(p.presentation == .expanded)
+    #expect(p.glowStrength == 0.35)   // settled straight away, never the 0.9 flash
+    #expect(p.surfaceOpacity == 1)
+    p.request(.hidden, on: nil)
+    #expect(p.surfaceOpacity == 0)
+    p.tearDown()
+}

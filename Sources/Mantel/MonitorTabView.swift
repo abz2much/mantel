@@ -7,6 +7,7 @@ struct MonitorTabView: View {
     @ObservedObject var music: MusicService
     @ObservedObject var timer: TimerService
     @ObservedObject var flags: StageFlags
+    let keepAwake: KeepAwakeService
 
     var body: some View {
         if flags.showsBattery, let alert = state.battery {
@@ -28,6 +29,7 @@ struct MonitorTabView: View {
                         TimerCompactSide(timer: timer, side: .trailing)
                     }
                 }
+                KeepAwakeCup(keepAwake: keepAwake)
             }
             .padding(.trailing, 8)
         }

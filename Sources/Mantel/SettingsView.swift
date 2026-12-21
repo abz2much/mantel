@@ -11,6 +11,7 @@ struct SettingsView: View {
     @ObservedObject var updates: UpdateService
     @ObservedObject var loginItem: LoginItemService
     @ObservedObject var monitors: MonitorSettings
+    @ObservedObject var appearance: AppearanceSettings
 
     var body: some View {
         TabView {
@@ -55,6 +56,11 @@ struct SettingsView: View {
 
     private var features: some View {
         Form {
+            Section("Look") {
+                Picker("Edge", selection: $appearance.edge) {
+                    ForEach(EdgeStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+            }
             Section("Music") {
                 Toggle("Show music card", isOn: $music.musicEnabled)
                 Toggle("Show album art", isOn: $music.showAlbumArt)

@@ -69,15 +69,16 @@ final class BatteryService: ObservableObject {
         onAlert?(alert)
     }
 
-    /// MANTEL_FAKE_BATTERY=1: a plug-in after 2 s, an unplug at 21% after 7 s, then a drop to 20% after 13 s. For trying the flashes.
+    /// MANTEL_FAKE_BATTERY=1: a plug-in after 2 s (35m to full), an unplug at 21% after 7 s, then a drop to 20% after 13 s
+    /// (1h 10m left). For trying the flashes.
     private static let fake = ProcessInfo.processInfo.environment["MANTEL_FAKE_BATTERY"] == "1"
 
     private func playFakeReadings() {
         let script: [(TimeInterval, BatteryReading)] = [
             (0, BatteryReading(percent: 72, onPower: false)),
-            (2, BatteryReading(percent: 72, onPower: true)),
+            (2, BatteryReading(percent: 72, onPower: true, minutes: 35)),
             (7, BatteryReading(percent: 21, onPower: false)),
-            (13, BatteryReading(percent: 20, onPower: false)),
+            (13, BatteryReading(percent: 20, onPower: false, minutes: 70)),
         ]
         handle(script[0].1)
         for (delay, reading) in script.dropFirst() {

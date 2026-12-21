@@ -9,6 +9,7 @@ struct HoverPanelView: View {
     @ObservedObject var reminders: RemindersService
     @ObservedObject var clipboard: ClipboardService
     @ObservedObject var timer: TimerService
+    let keepAwake: KeepAwakeService
     let onJoin: (URL) -> Void
 
     /// Fits the music card, five meetings, or about seven copies (the list scrolls for more).
@@ -22,7 +23,8 @@ struct HoverPanelView: View {
                 switch state.tab {
                 case .music: musicTab
                 case .clipboard: ClipboardListView(items: clipboard.items, enabled: clipboard.enabled, onCopy: clipboard.copy,
-                                                   selection: state.clipboardSelection)
+                                                   selection: state.clipboardSelection,
+                                                   query: $state.clipboardQuery, typing: $state.typing)
                 case .today: TodayView(events: calendar.events, calendarAccess: calendar.hasAccess, onJoin: onJoin,
                                        reminders: reminders.enabled && reminders.hasAccess ? reminders.items : [],
                                        onComplete: reminders.complete,
@@ -53,6 +55,7 @@ struct HoverPanelView: View {
         HStack(spacing: 4) {
             ForEach(HoverTab.allCases, id: \.self) { tabButton($0, $0.title, $0.icon) }
             Spacer()
+            if state.tab == .today { KeepAwakeMenu(keepAwake: keepAwake) }
         }
     }
 
@@ -93,10 +96,15 @@ struct ClipboardListView: View {
     let onCopy: (ClipboardItem) -> Void
     /// The row chosen with the arrow keys when opened with ⌃⌥V; rows then show their number (1–9).
     var selection: Int? = nil
+    /// The search above the list; letters typed after ⌃⌥V go here.
+    var query: Binding<String> = .constant("")
+    /// Set while the search has the keyboard, so a hover-opened panel stays open.
+    var typing: Binding<Bool> = .constant(false)
     /// Off only for screenshots: SwiftUI's image renderer can't draw scroll views.
     var scrolls = true
     @State private var copiedText: String?
     @State private var hoveredID: UUID?
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         if !enabled {
@@ -104,26 +112,69 @@ struct ClipboardListView: View {
         } else if items.isEmpty {
             message("Copy some text and it shows up here", icon: "doc.on.clipboard")
         } else {
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                let rows = VStack(spacing: 2) {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        row(item, index: index, now: context.date).id(index)
-                    }
-                }
-                if scrolls {
-                    ScrollViewReader { proxy in
-                        ScrollView { rows }.scrollIndicators(.automatic)   // about 7 rows show; more scroll
-                            .onChange(of: selection) { _, row in
-                                if let row { withAnimation(.snappy) { proxy.scrollTo(row) } }
-                            }
-                            .onAppear {
-                                // Opened with ⌃⌥V: start at the top, whatever an earlier hover scrolled to.
-                                if let selection { proxy.scrollTo(selection) }
-                            }
-                    }
+            VStack(spacing: 6) {
+                searchField
+                let shown = ClipboardHistory.filter(items, query: query.wrappedValue)
+                if shown.isEmpty {
+                    message("No matches", icon: "magnifyingglass")
                 } else {
-                    rows
+                    list(shown)
                 }
+            }
+            // Opened with ⌃⌥V: typing goes straight into the search.
+            .onAppear { if selection != nil { searchFocused = true } }
+            // ⌃⌥V while it's already open from hovering.
+            .onChange(of: selection != nil) { _, keyboard in if keyboard { searchFocused = true } }
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
+            TextField("Search", text: query)
+                .textFieldStyle(.plain)
+                .font(.caption)
+                .focused($searchFocused)
+                .onExitCommand {
+                    query.wrappedValue = ""
+                    searchFocused = false
+                }
+            if !query.wrappedValue.isEmpty {
+                Button { query.wrappedValue = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help("Clear search")
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: 6).fill(.white.opacity(0.08)))
+        .onChange(of: searchFocused) { _, focused in typing.wrappedValue = focused }
+        // Typing ended elsewhere (another app took the keyboard): let go of the field too.
+        .onChange(of: typing.wrappedValue) { _, isTyping in if !isTyping { searchFocused = false } }
+        .onDisappear { if typing.wrappedValue { typing.wrappedValue = false } }
+    }
+
+    private func list(_ items: [ClipboardItem]) -> some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            let rows = VStack(spacing: 2) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    row(item, index: index, now: context.date).id(index)
+                }
+            }
+            if scrolls {
+                ScrollViewReader { proxy in
+                    ScrollView { rows }.scrollIndicators(.automatic)   // about 7 rows show; more scroll
+                        .onChange(of: selection) { _, row in
+                            if let row { withAnimation(.snappy) { proxy.scrollTo(row) } }
+                        }
+                        .onAppear {
+                            // Opened with ⌃⌥V: start at the top, whatever an earlier hover scrolled to.
+                            if let selection { proxy.scrollTo(selection) }
+                        }
+                }
+            } else {
+                rows
             }
         }
     }

@@ -42,7 +42,7 @@ struct NotchSurface<Expanded: View, Leading: View, Trailing: View>: View {
             if presenter.presentation == .expanded {
                 expandedBody
                     .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .offset(y: 6))
+                        insertion: .opacity.combined(with: .offset(y: presenter.reduceMotion ? 0 : 6))
                             .animation(.easeOut(duration: NotchMotion.openDuration * 0.84)
                                 .delay(NotchMotion.openDuration * 0.56)),
                         removal: .opacity.animation(.linear(duration: NotchMotion.closeDuration * 0.5))
@@ -53,12 +53,24 @@ struct NotchSurface<Expanded: View, Leading: View, Trailing: View>: View {
         .frame(minWidth: metrics.notchSize.width + radii.top * 2, minHeight: minHeight, alignment: .top)
         .background(Color.black)
         .clipShape(NotchShape(topRadius: radii.top, bottomRadius: radii.bottom))
-        .shadow(color: presenter.glowColor.opacity(presenter.glowStrength), radius: 30 - 13 * presenter.glowStrength)
+        .overlay {
+            // The rim, in the glow's colour, while the panel, a meeting or "Time's up" is open. The battery
+            // sweep is its own coloured edge, so it gets none. The rim's top edge would run along the top of
+            // the screen, so it's masked off there.
+            if presenter.edge.showsRim {
+                NotchShape(topRadius: radii.top, bottomRadius: radii.bottom)
+                    .stroke(presenter.glowColor.opacity(presenter.presentation == .expanded ? 0.9 : 0), lineWidth: 1.5)
+                    .mask(alignment: .top) { Rectangle().padding(.top, 1) }
+            }
+        }
+        .shadow(color: presenter.glowColor.opacity(presenter.glowStrength * presenter.edge.glowScale),
+                radius: 30 - 13 * presenter.glowStrength)
         .shadow(color: .black.opacity(shadow.opacity), radius: shadow.radius)
         .offset(x: presenter.presentation == .compact && metrics.hasNotch
                 ? NotchGeometry.compactOffset(leading: presenter.sideWidths.leading, trailing: presenter.sideWidths.trailing)
                 : 0)
         .foregroundStyle(.white)
+        .opacity(presenter.surfaceOpacity)
     }
 
     private var compactRow: some View {
