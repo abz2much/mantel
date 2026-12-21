@@ -21,6 +21,8 @@ struct NotchInputs: Equatable {
     var fullScreen = false
     /// Keep Awake is on: a monitor shows its tab, with the cup.
     var keepAwake = false
+    /// The panel was opened from the keyboard (⌃⌥V), which full screen doesn't stop.
+    var keyboardOpened = false
 }
 
 /// A screen, reduced to what the decision needs.
@@ -38,8 +40,10 @@ enum NotchDecision {
             // Monitors switched off: only a meeting, and only when there's no notch to show it on.
             return i.hasReminder && !i.anyNotchScreen && i.isAlertScreen ? .meeting : .hidden
         }
-        // Full screen: stay out of the way, except for a meeting about to start.
-        if i.fullScreen { return i.hasReminder && i.isAlertScreen ? .meeting : .hidden }
+        // Full screen: stay out of the way, except for a meeting about to start or the panel asked for with ⌃⌥V.
+        if i.fullScreen && !(i.keyboardOpened && i.hoverExpanded) {
+            return i.hasReminder && i.isAlertScreen ? .meeting : .hidden
+        }
         if i.isAlertScreen {
             if i.batteryFlashing { return .battery }
             if i.hasReminder { return .meeting }
@@ -59,8 +63,14 @@ enum NotchDecision {
         // On every screen: the shared panel view can only show one thing, and the alert needs it.
         if i.hasReminder || i.timerDoneShowing { return false }
         if !i.screenHasNotch && !i.monitorsEnabled { return false }
-        if i.fullScreen { return false }
+        if i.fullScreen && !i.keyboardOpened { return false }
         return i.hoverExpanded
+    }
+
+    /// Battery and "Time's up" alerts that land on a full-screen screen are dropped, not saved for later:
+    /// by the time full screen ends they're out of date (a meeting is the exception, and isn't dropped).
+    static func dropsAlerts(alertScreen: Int?, fullScreen: Set<Int>) -> Bool {
+        alertScreen.map(fullScreen.contains) ?? false
     }
 
     /// The one screen that shows alerts: the active app's screen if allowed, else the notch screen,

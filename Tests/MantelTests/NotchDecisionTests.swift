@@ -114,6 +114,24 @@ import Testing
     #expect(!NotchDecision.keepsHoverExpanded(NotchInputs(screenHasNotch: true, hoverExpanded: true, fullScreen: true)))
 }
 
+@Test func shortcutOpensClipboardInFullScreen() {
+    let shortcut = NotchInputs(screenHasNotch: true, hoverExpanded: true, fullScreen: true, keyboardOpened: true)
+    #expect(NotchDecision.keepsHoverExpanded(shortcut))
+    #expect(NotchDecision.mode(for: shortcut) == .idleExpanded)
+    let monitor = NotchInputs(screenHasNotch: false, hoverExpanded: true, fullScreen: true, keyboardOpened: true)
+    #expect(NotchDecision.mode(for: monitor) == .idleExpanded)
+    // A meeting still takes the panel.
+    #expect(!NotchDecision.keepsHoverExpanded(NotchInputs(hasReminder: true, screenHasNotch: true, hoverExpanded: true,
+                                                          fullScreen: true, keyboardOpened: true)))
+}
+
+@Test func alertsAreDroppedOnlyWhenTheAlertScreenIsFullScreen() {
+    #expect(NotchDecision.dropsAlerts(alertScreen: 1, fullScreen: [1]))
+    #expect(!NotchDecision.dropsAlerts(alertScreen: 1, fullScreen: [2]))
+    #expect(!NotchDecision.dropsAlerts(alertScreen: 1, fullScreen: []))
+    #expect(!NotchDecision.dropsAlerts(alertScreen: nil, fullScreen: [1]))
+}
+
 @Test func fullScreenOnlyHidesThatScreen() {
     #expect(NotchDecision.mode(for: NotchInputs(musicShowsCard: true, screenHasNotch: true, fullScreen: false)) == .musicCompact)
 }

@@ -14,7 +14,7 @@ Five minutes before a meeting, the notch drops down with a countdown, and it com
 
 While music plays, a small cover sits beside the notch. Hover over the notch and a panel opens with four tabs: Today, Clipboard, Timer and Music. Today shows the rest of your meetings for the day. If you turn on reminders in Settings, it also lists reminders that are overdue or due today. Tick one to mark it done, or type in Add a reminder to make a new one, due today, in your default Reminders list. The cup button on Today is Keep Awake: it stops your Mac and its screen going to sleep for 1 hour, 2 hours or until you turn it off, and a small cup shows beside the notch while it's on. It ends when Mantel quits. Clipboard lists the last 50 things you copied, with a search box at the top, and clicking one puts it back on your clipboard so you can paste it. You can also press ⌃⌥V to open it from the keyboard, or pick your own shortcut in Settings. Start typing to search, use the arrow keys and Return, or press 1 to 9 when you're not searching, to copy an item, then paste it with ⌘V. Esc closes the panel. Timer runs a 5, 15, 25 or 45 minute countdown, and the 25 minute one is a focus session that offers you a short break when it ends. Music has the full player, with album art and a progress bar you can drag.
 
-When you plug in, a green glow sweeps across the notch with your battery level and, once macOS has worked it out, the time until it's full. If you're running low, you get the same sweep in red at 20% and again at 10%, with the time left.
+When you plug in, a green glow sweeps across the notch with your battery level and, if macOS already has an estimate, the time until it's full. If you're running low, you get the same sweep in red at 20% and again at 10%, with the time left.
 
 <table>
   <tr>
@@ -31,7 +31,7 @@ When you plug in, a green glow sweeps across the notch with your battery level a
 
 Mantel works on a monitor too. Move the pointer to the top centre of the screen and the same panel drops down. While music plays or a timer runs, a small black tab hangs there showing the song and the time left. Meeting reminders, battery alerts and the end of a timer appear on whichever screen the app you're using is on.
 
-When an app is full screen, Mantel stays out of the way on that screen. Only meeting reminders still appear there. Mantel is also left out of screen sharing and screen recordings, so people on a call don't see it. If you've turned on Reduce Motion in System Settings, the notch fades in and out instead of growing.
+When an app is full screen, Mantel stays out of the way on that screen. Only meeting reminders still appear there, and ⌃⌥V still opens the clipboard. Battery alerts and the end of a timer aren't shown there (the timer still chimes). Mantel is also left out of screen sharing and screen recordings, so people on a call don't see it. If you've turned on Reduce Motion in System Settings, the notch fades in and out instead of growing.
 
 ## Installing
 

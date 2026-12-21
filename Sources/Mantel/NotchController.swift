@@ -495,6 +495,19 @@ final class NotchController {
         let alertID = NotchDecision.alertScreen(screens: infos, active: ActiveScreen.current(), monitorsEnabled: monitors.enabled)
         let anyNotch = infos.contains(where: \.hasNotch)
         let spaces = FullScreen.spaces()
+        let fullScreen = Set(infos.map(\.id).filter {
+            FullScreen.isFullScreen(display: FullScreen.uuid(ofDisplay: $0), spaces: spaces)
+        })
+        if NotchDecision.dropsAlerts(alertScreen: alertID, fullScreen: fullScreen) {
+            if state.battery != nil {
+                batteryTimer?.invalidate()
+                batteryTimer = nil
+                state.battery = nil
+                state.batteryShownAt = nil
+            }
+            // Its chime has already played. Dismissing calls back into evaluate(), which does the rest.
+            if timerService.doneShowing { timerService.dismissDone(); return }
+        }
         for info in infos {
             guard let stage = stages[info.id] else { continue }
             var inputs = NotchInputs(
@@ -509,8 +522,9 @@ final class NotchController {
                 monitorsEnabled: monitors.enabled,
                 tabEnabled: monitors.tabEnabled,
                 anyNotchScreen: anyNotch,
-                fullScreen: FullScreen.isFullScreen(display: FullScreen.uuid(ofDisplay: info.id), spaces: spaces),
-                keepAwake: keepAwake.isOn
+                fullScreen: fullScreen.contains(info.id),
+                keepAwake: keepAwake.isOn,
+                keyboardOpened: stage.pinned
             )
             stage.hoverExpanded = NotchDecision.keepsHoverExpanded(inputs)
             inputs.hoverExpanded = stage.hoverExpanded
