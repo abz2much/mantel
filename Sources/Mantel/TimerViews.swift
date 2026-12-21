@@ -80,6 +80,7 @@ struct TimerTabView: View {
 /// "Time's up", dropped down from the notch for a few seconds when a timer ends.
 struct TimerDoneView: View {
     @ObservedObject var timer: TimerService
+    let onDismiss: () -> Void
 
     var body: some View {
         HStack(spacing: 14) {
@@ -99,7 +100,7 @@ struct TimerDoneView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(.orange)
             }
-            Button { timer.dismissDone() } label: { Image(systemName: "xmark") }
+            Button(action: onDismiss) { Image(systemName: "xmark") }
                 .buttonStyle(.bordered)
                 .help("Dismiss")
         }

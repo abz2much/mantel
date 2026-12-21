@@ -9,7 +9,7 @@ protocol NotchPresenting: AnyObject {
     var glowColor: Color { get set }
     func expand(on screen: NSScreen) async
     func compact(on screen: NSScreen) async
-    func hide() async
+    func hide(waitingForPointer: Bool) async
     func pointerMoved(to point: CGPoint)
     /// Closes at once, without waiting for the pointer: the screen is gone.
     func tearDown()
@@ -38,6 +38,8 @@ final class NotchStage {
     private(set) var pointerInside = false
     /// Opened from the keyboard: stays open until closed on purpose, wherever the pointer goes.
     private(set) var pinned = false
+    /// The user closed the alert with its X: the close doesn't wait for the pointer, and the panel doesn't reopen under it.
+    var closingByUser = false
 
     private var reconciling = false
     private var hoverTimer: Timer?
@@ -76,7 +78,10 @@ final class NotchStage {
         hoverTimer = nil
         if inside {
             startDwell()
-        } else if hoverExpanded, !pinned {
+            return
+        }
+        closingByUser = false
+        if hoverExpanded, !pinned {
             hoverTimer = Timer.scheduledTimer(withTimeInterval: Self.hoverLeaveDelay, repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self, !self.pointerInside, self.hoverExpanded, !self.pinned else { return }
@@ -111,7 +116,7 @@ final class NotchStage {
 
     /// After an alert ends with the pointer still there, open the panel as if it had just arrived.
     func recheckHover() {
-        guard pointerInside, !hoverExpanded, hoverTimer == nil else { return }
+        guard pointerInside, !hoverExpanded, hoverTimer == nil, !closingByUser else { return }
         startDwell()
     }
 

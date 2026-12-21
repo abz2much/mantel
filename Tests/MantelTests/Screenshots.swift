@@ -117,7 +117,7 @@ struct Screenshots {
         finished.start(minutes: 25)
         clock = clock.addingTimeInterval(25 * 60)
         finished.checkFinished()
-        try save(notchShape(TimerDoneView(timer: finished)), as: "timer-done.png")
+        try save(notchShape(TimerDoneView(timer: finished, onDismiss: {})), as: "timer-done.png")
     }
 
     /// The hover panel on one tab, with calendar data that doesn't come from the real calendar.

@@ -210,7 +210,11 @@ final class NotchController {
                 NSWorkspace.shared.open(url)
                 self?.dismissCurrent()
             },
-            onDismiss: { [weak self] in self?.dismissCurrent() }
+            onDismiss: { [weak self] in self?.dismissCurrent() },
+            onDismissTimer: { [weak self] in
+                self?.closingByUser()
+                self?.timerService.dismissDone()
+            }
         )
     }
 
@@ -424,8 +428,14 @@ final class NotchController {
     }
 
     private func dismissCurrent() {
+        closingByUser()
         if let key = currentReminder { dismissed.insert(key) }
         evaluate()
+    }
+
+    /// An alert's X was clicked: close it now rather than wait for the pointer to leave.
+    private func closingByUser() {
+        for stage in stages.values where [.meeting, .timerDone].contains(stage.desired) { stage.closingByUser = true }
     }
 
     // MARK: Decide
@@ -485,7 +495,7 @@ final class NotchController {
         stage.flags.showsBattery = mode == .battery
         guard let screen = Self.screen(for: stage.screenID) else { return }
         switch mode {
-        case .hidden: await stage.presenter.hide()
+        case .hidden: await stage.presenter.hide(waitingForPointer: !stage.closingByUser)
         case .musicCompact, .idle, .tab:
             await stage.presenter.compact(on: screen)
             // The panel closed while it had the keyboard (after typing): give it back.

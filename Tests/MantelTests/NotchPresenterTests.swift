@@ -130,3 +130,18 @@ func tearDownClosesAtOnceEvenWhileHovered() async {
     w.tick()
     #expect(moves == 2)
 }
+
+@MainActor
+@Test(.enabled(if: !NSScreen.screens.isEmpty))
+func closingWithoutWaitingIgnoresPointer() async {
+    let p = makePresenter()
+    await p.expand(on: NSScreen.screens[0])
+    try? await Task.sleep(for: .seconds(0.1))
+    let shape = p.shapeFrameOnScreen
+    p.pointerMoved(to: CGPoint(x: shape.midX, y: shape.midY))
+    let closing = Task { await p.hide(waitingForPointer: false) }
+    try? await Task.sleep(for: .seconds(1))
+    #expect(p.window == nil)
+    p.tearDown()
+    await closing.value
+}

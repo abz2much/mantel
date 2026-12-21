@@ -80,10 +80,10 @@ final class NotchPresenter<Expanded: View, Leading: View, Trailing: View>: Obser
         try? await Task.sleep(for: .seconds(NotchMotion.openDuration))
     }
 
-    /// Waits while the pointer is still on the shape, then closes.
-    func hide() async {
+    /// Waits while the pointer is still on the shape, then closes. `waitingForPointer: false` when the user closed it.
+    func hide(waitingForPointer: Bool = true) async {
         guard window != nil else { presentation = .hidden; return }
-        while isHovering, window != nil {
+        while waitingForPointer, isHovering, window != nil {
             try? await Task.sleep(for: .seconds(0.1))
         }
         request(.hidden, on: nil)
