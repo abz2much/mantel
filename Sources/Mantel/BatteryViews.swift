@@ -31,7 +31,8 @@ struct BatteryCompactSide: View {
                 }
             }
             // Not clipped: the notch's own outline trims the glow, and the camera hides its inner edge.
-            .frame(width: Self.width)
+            // At least `width`; wider when the level has a time estimate beside it.
+            .frame(minWidth: Self.width)
             .frame(maxHeight: .infinity)
         }
     }
@@ -45,7 +46,7 @@ struct BatteryCompactSide: View {
 
     private var percent: Int {
         switch alert {
-        case .charging(let p), .low(let p): p
+        case .charging(let p, _), .low(let p, _): p
         }
     }
 
@@ -56,9 +57,16 @@ struct BatteryCompactSide: View {
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(colour)
         case .trailing:
-            Text("\(percent)%")
-                .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                .foregroundStyle(colour)
+            HStack(spacing: 4) {
+                Text("\(percent)%")
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                if let time = alert.timeText {
+                    Text(time).font(.system(size: 11, weight: .medium).monospacedDigit())
+                }
+            }
+            .foregroundStyle(colour)
+            .fixedSize()
+            .padding(.horizontal, alert.timeText == nil ? 0 : 6)
         }
     }
 

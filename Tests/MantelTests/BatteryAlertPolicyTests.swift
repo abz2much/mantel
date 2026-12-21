@@ -121,3 +121,11 @@ private func power(_ percent: Int) -> BatteryReading { BatteryReading(percent: p
     _ = policy.update(battery(15), now: at(600))
     #expect(policy.update(battery(15), now: at(605)) == .low(percent: 15))
 }
+
+@Test func alertCarriesMinutes() {
+    var policy = BatteryAlertPolicy()
+    _ = policy.update(BatteryReading(percent: 72, onPower: false), now: at(0))
+    #expect(policy.update(BatteryReading(percent: 72, onPower: true, minutes: 35), now: at(10)) == .charging(percent: 72, minutes: 35))
+    _ = policy.update(BatteryReading(percent: 25, onPower: false), now: at(20))
+    #expect(policy.update(BatteryReading(percent: 20, onPower: false, minutes: 70), now: at(60)) == .low(percent: 20, minutes: 70))
+}

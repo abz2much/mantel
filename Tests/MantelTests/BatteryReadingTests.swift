@@ -43,3 +43,36 @@ private func source(current: Int, max: Int, type: String = "InternalBattery") ->
     #expect(BatteryAlert.low(percent: 20).isAllowed(charging: true, low: false) == false)
     #expect(BatteryAlert.low(percent: 20).isAllowed(charging: false, low: true) == true)
 }
+
+private func timed(_ key: String, _ minutes: Int) -> [String: Any] {
+    var s = source(current: 72, max: 100)
+    s[key] = minutes
+    return s
+}
+
+@Test func readsTimeToFullOnPower() {
+    let reading = BatteryReading(sources: [timed("Time to Full Charge", 35)], providingType: "AC Power")
+    #expect(reading?.minutes == 35)
+}
+
+@Test func readsTimeToEmptyOnBattery() {
+    let reading = BatteryReading(sources: [timed("Time to Empty", 70)], providingType: "Battery Power")
+    #expect(reading?.minutes == 70)
+}
+
+/// macOS reports -1 while it's still working it out; some Macs report 65535.
+@Test func unknownEstimatesShowNoTime() {
+    for value in [-1, 0, 65535] {
+        #expect(BatteryReading(sources: [timed("Time to Empty", value)], providingType: "Battery Power")?.minutes == nil)
+    }
+    #expect(BatteryReading(sources: [source(current: 72, max: 100)], providingType: "Battery Power")?.minutes == nil)
+    // The other direction's estimate doesn't count.
+    #expect(BatteryReading(sources: [timed("Time to Empty", 70)], providingType: "AC Power")?.minutes == nil)
+}
+
+@Test func timeText() {
+    #expect(BatteryAlert.charging(percent: 72, minutes: 35).timeText == "35m to full")
+    #expect(BatteryAlert.low(percent: 20, minutes: 70).timeText == "1h 10m left")
+    #expect(BatteryAlert.low(percent: 10, minutes: 60).timeText == "1h left")
+    #expect(BatteryAlert.low(percent: 10).timeText == nil)
+}
