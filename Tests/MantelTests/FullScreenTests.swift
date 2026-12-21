@@ -28,3 +28,8 @@ private func display(_ id: String, type: Int) -> [String: Any] {
     #expect(!FullScreen.isFullScreen(display: "A", spaces: [["Display Identifier": "A"]]))
     #expect(!FullScreen.isFullScreen(display: nil, spaces: [display("A", type: 4)]))
 }
+
+/// macOS returning nothing from the private call means "not full screen", not a crash.
+@Test func noAnswerMeansNoSpaces() {
+    #expect(FullScreen.spaces(from: nil).isEmpty)
+}

@@ -54,8 +54,9 @@ struct NotchSurface<Expanded: View, Leading: View, Trailing: View>: View {
         .background(Color.black)
         .clipShape(NotchShape(topRadius: radii.top, bottomRadius: radii.bottom))
         .overlay {
-            // The rim, in the glow's colour, while the panel or an alert is open. Its top edge would run along
-            // the top of the screen, so it's masked off there.
+            // The rim, in the glow's colour, while the panel, a meeting or "Time's up" is open. The battery
+            // sweep is its own coloured edge, so it gets none. The rim's top edge would run along the top of
+            // the screen, so it's masked off there.
             if presenter.edge.showsRim {
                 NotchShape(topRadius: radii.top, bottomRadius: radii.bottom)
                     .stroke(presenter.glowColor.opacity(presenter.presentation == .expanded ? 0.9 : 0), lineWidth: 1.5)

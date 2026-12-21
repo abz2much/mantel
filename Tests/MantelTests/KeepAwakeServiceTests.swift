@@ -80,3 +80,14 @@ private final class FakePower {
     #expect(KeepAwakeDuration.allCases.map(\.title) == ["1 hour", "2 hours", "Until turned off"])
     #expect(KeepAwakeDuration.allCases.map(\.seconds) == [3600, 7200, nil])
 }
+
+/// The timer firing is the end, even if the clock now reads a little earlier (it was set back).
+@MainActor
+@Test func timerFiringTurnsOffEvenIfTheClockIsBehind() {
+    let power = FakePower()
+    let awake = power.service()
+    awake.turnOn(.oneHour)              // ends at fake now + 1 h, long past in real time, so the timer fires at once
+    RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+    #expect(!awake.isOn)                // the fake clock still reads before the end
+    #expect(power.released == [1])
+}

@@ -123,6 +123,8 @@ struct ClipboardListView: View {
             }
             // Opened with ⌃⌥V: typing goes straight into the search.
             .onAppear { if selection != nil { searchFocused = true } }
+            // ⌃⌥V while it's already open from hovering.
+            .onChange(of: selection != nil) { _, keyboard in if keyboard { searchFocused = true } }
         }
     }
 
@@ -150,6 +152,7 @@ struct ClipboardListView: View {
         .onChange(of: searchFocused) { _, focused in typing.wrappedValue = focused }
         // Typing ended elsewhere (another app took the keyboard): let go of the field too.
         .onChange(of: typing.wrappedValue) { _, isTyping in if !isTyping { searchFocused = false } }
+        .onDisappear { if typing.wrappedValue { typing.wrappedValue = false } }
     }
 
     private func list(_ items: [ClipboardItem]) -> some View {

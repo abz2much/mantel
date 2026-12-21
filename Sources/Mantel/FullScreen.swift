@@ -22,7 +22,12 @@ enum FullScreen {
     /// Each display's current Space, as macOS reports it; empty if the call isn't there.
     static func spaces() -> [[String: Any]] {
         guard let connection, let copySpaces else { return [] }
-        return copySpaces(connection()).takeRetainedValue() as? [[String: Any]] ?? []
+        return spaces(from: copySpaces(connection()))
+    }
+
+    /// The call's answer as a list; nothing back counts as no Spaces.
+    static func spaces(from copied: Unmanaged<CFArray>?) -> [[String: Any]] {
+        copied?.takeRetainedValue() as? [[String: Any]] ?? []
     }
 
     /// The identifier `spaces()` uses for a display.
@@ -32,7 +37,7 @@ enum FullScreen {
     }
 
     private typealias ConnectionFn = @convention(c) () -> Int32
-    private typealias CopySpacesFn = @convention(c) (Int32) -> Unmanaged<CFArray>
+    private typealias CopySpacesFn = @convention(c) (Int32) -> Unmanaged<CFArray>?
     private static let handle = dlopen(nil, RTLD_NOW)
     private static let connection = dlsym(handle, "CGSMainConnectionID").map { unsafeBitCast($0, to: ConnectionFn.self) }
     private static let copySpaces = dlsym(handle, "CGSCopyManagedDisplaySpaces").map { unsafeBitCast($0, to: CopySpacesFn.self) }

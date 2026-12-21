@@ -59,7 +59,8 @@ final class KeepAwakeService: ObservableObject {
         until = duration.seconds.map { now().addingTimeInterval($0) }
         if let until {
             let timer = Timer(fire: until, interval: 0, repeats: false) { [weak self] _ in
-                MainActor.assumeIsolated { self?.checkExpiry() }
+                // Firing is the end: don't re-check a clock that may have been set back.
+                MainActor.assumeIsolated { self?.turnOff() }
             }
             RunLoop.main.add(timer, forMode: .common)
             self.timer = timer
