@@ -12,8 +12,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let timer = TimerService()
     let loginItem = LoginItemService()
     let monitors = MonitorSettings()
+    let keepAwake = KeepAwakeService()
     private(set) lazy var controller = NotchController(calendar: calendar, reminders: reminders, music: music, battery: battery,
-                                                       clipboard: clipboard, timer: timer, monitors: monitors)
+                                                       clipboard: clipboard, timer: timer, monitors: monitors, keepAwake: keepAwake)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller.start()

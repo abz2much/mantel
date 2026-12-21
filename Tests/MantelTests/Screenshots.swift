@@ -95,7 +95,7 @@ struct Screenshots {
         let state = NotchState()
         state.tab = .music
         let view = HoverPanelView(state: state, music: playingMusic(), calendar: CalendarService(), reminders: RemindersService(),
-                                  clipboard: ClipboardService(), timer: TimerService(), onJoin: { _ in })
+                                  clipboard: ClipboardService(), timer: TimerService(), keepAwake: KeepAwakeService(hold: { nil }), onJoin: { _ in })
         try save(notchShape(view), as: "music-tab.png")
     }
 
@@ -105,7 +105,7 @@ struct Screenshots {
         let timer = TimerService()
         func panel() -> some View {
             HoverPanelView(state: state, music: MusicService(), calendar: CalendarService(), reminders: RemindersService(),
-                           clipboard: ClipboardService(), timer: timer, onJoin: { _ in })
+                           clipboard: ClipboardService(), timer: timer, keepAwake: KeepAwakeService(hold: { nil }), onJoin: { _ in })
         }
         try save(notchShape(panel()), as: "timer-start.png")
         timer.start(minutes: 25)

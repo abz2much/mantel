@@ -43,6 +43,7 @@ final class NotchController {
     private let clipboard: ClipboardService
     private let timerService: TimerService
     private let monitors: MonitorSettings
+    private let keepAwake: KeepAwakeService
     private let state = NotchState()
 
     private var stages: [Int: NotchStage] = [:]
@@ -51,6 +52,7 @@ final class NotchController {
 
     private var glowCancellable: AnyCancellable?
     private var monitorsCancellable: AnyCancellable?
+    private var keepAwakeCancellable: AnyCancellable?
     private var screenObserver: NSObjectProtocol?
     private var pointer: PointerWatcher?
     private var timer: Timer?
@@ -65,7 +67,7 @@ final class NotchController {
     private var spaceObservers: [NSObjectProtocol] = []
 
     init(calendar: CalendarService, reminders: RemindersService, music: MusicService, battery: BatteryService, clipboard: ClipboardService, timer: TimerService,
-         monitors: MonitorSettings) {
+         monitors: MonitorSettings, keepAwake: KeepAwakeService) {
         self.calendar = calendar
         self.reminders = reminders
         self.music = music
@@ -73,6 +75,7 @@ final class NotchController {
         self.clipboard = clipboard
         self.timerService = timer
         self.monitors = monitors
+        self.keepAwake = keepAwake
         timer.onChange = { [weak self] in
             guard let self else { return }
             evaluate()
@@ -109,6 +112,14 @@ final class NotchController {
             .receive(on: RunLoop.main)
             .sink { [weak self] _, _, _ in
                 MainActor.assumeIsolated { self?.updateGlow() }
+            }
+
+        // Keep Awake brings a monitor's tab out, to show the cup.
+        keepAwakeCancellable = keepAwake.$isOn
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.evaluate() }
             }
 
         monitorsCancellable = monitors.objectWillChange
@@ -190,12 +201,12 @@ final class NotchController {
             presenter = NotchScreenPresenter(
                 expanded: { [unowned self] in rootView() },
                 leading: { [unowned self] in CompactLeading(state: state, music: music, timer: timerService, flags: flags) },
-                trailing: { [unowned self] in CompactTrailing(state: state, music: music, timer: timerService, flags: flags) }
+                trailing: { [unowned self] in CompactTrailing(state: state, music: music, timer: timerService, flags: flags, keepAwake: keepAwake) }
             )
         } else {
             presenter = MonitorPresenter(
                 expanded: { [unowned self] in rootView() },
-                leading: { [unowned self] in MonitorTabView(state: state, music: music, timer: timerService, flags: flags) },
+                leading: { [unowned self] in MonitorTabView(state: state, music: music, timer: timerService, flags: flags, keepAwake: keepAwake) },
                 trailing: { EmptyView() }
             )
         }
@@ -214,6 +225,7 @@ final class NotchController {
             reminders: reminders,
             clipboard: clipboard,
             timer: timerService,
+            keepAwake: keepAwake,
             onJoin: { [weak self] url in
                 NSWorkspace.shared.open(url)
                 self?.dismissCurrent()
@@ -477,7 +489,8 @@ final class NotchController {
                 monitorsEnabled: monitors.enabled,
                 tabEnabled: monitors.tabEnabled,
                 anyNotchScreen: anyNotch,
-                fullScreen: FullScreen.isFullScreen(display: FullScreen.uuid(ofDisplay: info.id), spaces: spaces)
+                fullScreen: FullScreen.isFullScreen(display: FullScreen.uuid(ofDisplay: info.id), spaces: spaces),
+                keepAwake: keepAwake.isOn
             )
             stage.hoverExpanded = NotchDecision.keepsHoverExpanded(inputs)
             inputs.hoverExpanded = stage.hoverExpanded

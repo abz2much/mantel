@@ -117,3 +117,8 @@ import Testing
 @Test func fullScreenOnlyHidesThatScreen() {
     #expect(NotchDecision.mode(for: NotchInputs(musicShowsCard: true, screenHasNotch: true, fullScreen: false)) == .musicCompact)
 }
+
+@Test func keepAwakeShowsMonitorTab() {
+    #expect(NotchDecision.mode(for: NotchInputs(screenHasNotch: false, keepAwake: true)) == .tab)
+    #expect(NotchDecision.mode(for: NotchInputs(screenHasNotch: false, tabEnabled: false, keepAwake: true)) == .hidden)
+}

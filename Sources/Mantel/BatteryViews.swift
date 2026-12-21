@@ -107,21 +107,28 @@ struct CompactLeading: View {
     }
 }
 
-/// Right of the notch: the battery level while a flash is showing, else a running timer's time left, else music.
+/// Right of the notch: the battery level while a flash is showing, else a running timer's time left, else music;
+/// then the Keep Awake cup while it's on.
 struct CompactTrailing: View {
     @ObservedObject var state: NotchState
     @ObservedObject var music: MusicService
     @ObservedObject var timer: TimerService
     @ObservedObject var flags: StageFlags
+    let keepAwake: KeepAwakeService
 
     var body: some View {
         if flags.showsBattery, let alert = state.battery {
             // Until the clock starts, the sweep waits (dark) rather than playing unseen.
             BatteryCompactSide(alert: alert, shownAt: state.batteryShownAt ?? .distantFuture, side: .trailing)
-        } else if timer.countdown.isActive {
-            TimerCompactSide(timer: timer, side: .trailing)
         } else {
-            MusicCompactTrailing(music: music)
+            HStack(spacing: 6) {
+                if timer.countdown.isActive {
+                    TimerCompactSide(timer: timer, side: .trailing)
+                } else {
+                    MusicCompactTrailing(music: music)
+                }
+                KeepAwakeCup(keepAwake: keepAwake)
+            }
         }
     }
 }

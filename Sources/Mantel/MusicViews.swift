@@ -192,6 +192,7 @@ struct NotchRootView: View {
     @ObservedObject var reminders: RemindersService
     @ObservedObject var clipboard: ClipboardService
     @ObservedObject var timer: TimerService
+    let keepAwake: KeepAwakeService
     let onJoin: (URL) -> Void
     let onDismiss: () -> Void
     let onDismissTimer: () -> Void
@@ -201,7 +202,7 @@ struct NotchRootView: View {
         case .meeting where state.event != nil:
             NotchView(state: state, onJoin: onJoin, onDismiss: onDismiss)
         case .panel:
-            HoverPanelView(state: state, music: music, calendar: calendar, reminders: reminders, clipboard: clipboard, timer: timer, onJoin: onJoin)
+            HoverPanelView(state: state, music: music, calendar: calendar, reminders: reminders, clipboard: clipboard, timer: timer, keepAwake: keepAwake, onJoin: onJoin)
         case .timerDone:
             TimerDoneView(timer: timer, onDismiss: onDismissTimer)
         default:

@@ -9,6 +9,7 @@ struct HoverPanelView: View {
     @ObservedObject var reminders: RemindersService
     @ObservedObject var clipboard: ClipboardService
     @ObservedObject var timer: TimerService
+    let keepAwake: KeepAwakeService
     let onJoin: (URL) -> Void
 
     /// Fits the music card, five meetings, or about seven copies (the list scrolls for more).
@@ -53,6 +54,7 @@ struct HoverPanelView: View {
         HStack(spacing: 4) {
             ForEach(HoverTab.allCases, id: \.self) { tabButton($0, $0.title, $0.icon) }
             Spacer()
+            if state.tab == .today { KeepAwakeMenu(keepAwake: keepAwake) }
         }
     }
 

@@ -19,6 +19,8 @@ struct NotchInputs: Equatable {
     var anyNotchScreen = false
     /// The app in front fills this screen in its own full-screen Space.
     var fullScreen = false
+    /// Keep Awake is on: a monitor shows its tab, with the cup.
+    var keepAwake = false
 }
 
 /// A screen, reduced to what the decision needs.
@@ -49,7 +51,7 @@ enum NotchDecision {
             return i.hoverExpanded ? .idleExpanded : .idle
         }
         if i.hoverExpanded { return i.musicShowsCard ? .musicExpanded : .idleExpanded }
-        return i.tabEnabled && (i.musicShowsCard || i.timerRunning) ? .tab : .hidden
+        return i.tabEnabled && (i.musicShowsCard || i.timerRunning || i.keepAwake) ? .tab : .hidden
     }
 
     /// False when the hover panel must close: a meeting or "Time's up" takes over, or there's nowhere to hover.
