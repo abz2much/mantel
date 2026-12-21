@@ -11,7 +11,7 @@ private final class FakePresenter: NotchPresenting {
     var calls: [String] = []
     func expand(on screen: NSScreen) async { calls.append("expand"); try? await Task.sleep(for: .milliseconds(50)) }
     func compact(on screen: NSScreen) async { calls.append("compact"); try? await Task.sleep(for: .milliseconds(50)) }
-    func hide() async { calls.append("hide") }
+    func hide(waitingForPointer: Bool) async { calls.append("hide") }
     func pointerMoved(to point: CGPoint) {}
     func tearDown() { calls.append("tearDown") }
 }
@@ -93,6 +93,8 @@ private let insideZone = CGPoint(x: zone.midX, y: zone.midY)
     stage.tearDown()
     try await Task.sleep(for: .milliseconds(400))
     #expect(changes.isEmpty)
+    stage.pointerMoved(to: CGPoint(x: 0, y: 0), zone: zone)   // leaving ends it: hover works again
+    #expect(!stage.closingByUser)
 }
 
 @MainActor
@@ -122,4 +124,19 @@ private let insideZone = CGPoint(x: zone.midX, y: zone.midY)
     stage.pointerMoved(to: CGPoint(x: 0, y: 0), zone: zone)
     stage.unpin(stayOpenIfHovered: true)
     #expect(!stage.hoverExpanded)
+}
+
+@MainActor
+@Test func alertClosedByUserDoesNotReopenUnderPointer() async throws {
+    var changes: [Bool] = []
+    let stage = NotchStage(screenID: 2, presenter: FakePresenter(), onHoverExpandedChange: { changes.append($0) })
+    stage.desired = .timerDone
+    stage.pointerMoved(to: insideZone, zone: zone)   // pointer on the alert
+    stage.closingByUser = true
+    stage.desired = .hidden
+    stage.recheckHover()
+    try await Task.sleep(for: .milliseconds(400))
+    #expect(changes.isEmpty)
+    stage.pointerMoved(to: CGPoint(x: 0, y: 0), zone: zone)   // leaving ends it: hover works again
+    #expect(!stage.closingByUser)
 }

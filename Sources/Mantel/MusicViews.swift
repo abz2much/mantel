@@ -194,6 +194,7 @@ struct NotchRootView: View {
     @ObservedObject var timer: TimerService
     let onJoin: (URL) -> Void
     let onDismiss: () -> Void
+    let onDismissTimer: () -> Void
 
     var body: some View {
         switch state.content {
@@ -202,7 +203,7 @@ struct NotchRootView: View {
         case .panel:
             HoverPanelView(state: state, music: music, calendar: calendar, reminders: reminders, clipboard: clipboard, timer: timer, onJoin: onJoin)
         case .timerDone:
-            TimerDoneView(timer: timer)
+            TimerDoneView(timer: timer, onDismiss: onDismissTimer)
         default:
             MusicCardView(music: music)
         }
